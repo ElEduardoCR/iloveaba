@@ -1,0 +1,193 @@
+@import "tailwindcss";
+
+@theme {
+  /* Marca I ♥ ABA */
+  --color-tinta: #151513;
+  --color-tinta-2: #5c5c56;
+  --color-tinta-3: #8a8a82;
+  --color-linea: #e2e2dc;
+  --color-linea-2: #f1f1ee;
+  --color-papel: #fafaf8;
+  --color-papel-2: #f6f6f3;
+  --color-rojo: #e01b22;
+  --color-rojo-dark: #b31219;
+  --color-rojo-soft: #fdecec;
+  --color-verde: #127c55;
+  --color-verde-soft: #e7f4ee;
+  --color-ambar: #9a6400;
+  --color-ambar-soft: #fdf2dd;
+  /* Verde de confirmación, tipo Mercado Libre */
+  --color-exito: #00a650;
+  --color-exito-dark: #00833f;
+
+  --font-display: var(--font-archivo), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-sans: var(--font-plex), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, Menlo, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-papel);
+  color: var(--color-tinta);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::placeholder {
+  color: var(--color-tinta-3);
+}
+
+/* ─────────── Animaciones ─────────── */
+
+@keyframes aba-wash {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(var(--aba-scale, 60));
+  }
+}
+
+@keyframes aba-rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes aba-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  62% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes aba-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes aba-ring {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@keyframes aba-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes aba-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes aba-bump {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.22);
+  }
+}
+
+@keyframes aba-fly {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--fly-x), var(--fly-y)) scale(0.25);
+  }
+}
+
+.aba-wash {
+  animation: aba-wash 720ms cubic-bezier(0.66, 0, 0.34, 1) forwards;
+}
+.aba-rise {
+  animation: aba-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.aba-pop {
+  animation: aba-pop 620ms cubic-bezier(0.34, 1.4, 0.5, 1) backwards;
+}
+.aba-ring {
+  animation: aba-ring 1100ms ease-out forwards;
+}
+.aba-slide-in {
+  animation: aba-slide-in 340ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.aba-fade-in {
+  animation: aba-fade-in 220ms ease-out backwards;
+}
+.aba-bump {
+  animation: aba-bump 420ms cubic-bezier(0.34, 1.5, 0.5, 1);
+}
+.aba-fly {
+  animation: aba-fly 720ms cubic-bezier(0.55, 0, 0.5, 1) forwards;
+}
+.aba-check path {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: aba-draw 480ms cubic-bezier(0.65, 0, 0.35, 1) 380ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .aba-wash,
+  .aba-rise,
+  .aba-pop,
+  .aba-ring,
+  .aba-slide-in,
+  .aba-fade-in,
+  .aba-bump,
+  .aba-fly,
+  .aba-check path {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+  }
+}
+
+/* Oculta la barra de scroll en los carruseles de chips */
+.aba-no-bar {
+  scrollbar-width: none;
+}
+.aba-no-bar::-webkit-scrollbar {
+  display: none;
+}
