@@ -1,84 +1,145 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CATEGORIES, PRODUCTS, bestVariant, pricePerLiter, search, type CategoryId } from "@/lib/catalog";
 import ProductCard from "@/components/ProductCard";
 import { IconCheck, IconClose, IconSearch } from "@/components/Icons";
 
-type Orden = "litro" | "precio-asc" | "precio-desc" | "nombre";
+const ORDENES = ["litro", "precio-asc", "precio-desc", "nombre"] as const;
+type Orden = (typeof ORDENES)[number];
 
 const PRESENTACIONES = [
-  { id: "1", label: "Botella 1 L", liters: 1 },
-  { id: "4", label: "Garrafa 4 L", liters: 4 },
-  { id: "20", label: "Cubeta 20 L", liters: 20 },
-  { id: "pieza", label: "Pieza y paquete", liters: null },
+  { id: "1", label: "Botella 1 L" },
+  { id: "4", label: "Garrafa 4 L" },
+  { id: "20", label: "Cubeta 20 L" },
+  { id: "pieza", label: "Pieza y paquete" },
 ];
+
+const esCategoria = (v: string): v is CategoryId => CATEGORIES.some((c) => c.id === v);
+const esPresentacion = (v: string) => PRESENTACIONES.some((p) => p.id === v);
+const lista = (raw: string | null) => (raw ? raw.split(",").filter(Boolean) : []);
+
+/** Retardo del buscador. Vive fuera del componente: no es estado ni ref de render. */
+let temporizador: number | null = null;
+const cancelarRetardo = () => {
+  if (temporizador !== null) {
+    window.clearTimeout(temporizador);
+    temporizador = null;
+  }
+};
 
 function CatalogoInner() {
   const params = useSearchParams();
-  const [cats, setCats] = useState<CategoryId[]>(() => {
-    const c = params.get("cat") as CategoryId | null;
-    return c && CATEGORIES.some((x) => x.id === c) ? [c] : [];
-  });
-  const [pres, setPres] = useState<string[]>(() => {
-    const p = params.get("pres");
-    return p && PRESENTACIONES.some((x) => x.id === p) ? [p] : [];
-  });
-  const [q, setQ] = useState(params.get("q") ?? "");
-  const [soloExistencia, setSoloExistencia] = useState(false);
-  const [orden, setOrden] = useState<Orden>("litro");
+  const router = useRouter();
+  const pathname = usePathname();
+
+  // El URL manda: así la cinta de categorías del encabezado sigue funcionando
+  // aunque ya estemos parados en /catalogo (Next no remonta la página).
+  const cats = lista(params.get("cat")).filter(esCategoria);
+  const pres = lista(params.get("pres")).filter(esPresentacion);
+  const soloExistencia = params.get("stock") === "1";
+  const ordenParam = params.get("orden");
+  const orden: Orden = ORDENES.includes(ordenParam as Orden) ? (ordenParam as Orden) : "litro";
+  const qUrl = params.get("q") ?? "";
+
+  const setParams = useCallback(
+    (cambios: Record<string, string | null>) => {
+      // Se lee de window.location para no arrastrar un valor viejo cuando
+      // varios cambios caen juntos (por ejemplo el buscador con retardo).
+      const sp = new URLSearchParams(window.location.search);
+      for (const [clave, valor] of Object.entries(cambios)) {
+        if (valor === null || valor === "") sp.delete(clave);
+        else sp.set(clave, valor);
+      }
+      const qs = sp.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [pathname, router],
+  );
+
+  // El buscador escribe al instante y sincroniza el URL con un pequeño retardo.
+  const [borrador, setBorrador] = useState(qUrl);
+  const [ultimoQ, setUltimoQ] = useState(qUrl);
+  if (qUrl !== ultimoQ) {
+    setUltimoQ(qUrl);
+    setBorrador(qUrl);
+  }
+  /** Escribe al URL cancelando el retardo pendiente del buscador, para que lo
+   *  que se ve en pantalla y lo que dice el URL nunca se separen. */
+  const aplicar = (cambios: Record<string, string | null>) => {
+    cancelarRetardo();
+    setParams({ q: borrador || null, ...cambios });
+  };
+
+  const escribir = (valor: string) => {
+    setBorrador(valor);
+    cancelarRetardo();
+    temporizador = window.setTimeout(() => setParams({ q: valor || null }), 300);
+  };
+
+  const alternar = (clave: "cat" | "pres", valor: string, actuales: string[]) => {
+    const siguiente = actuales.includes(valor) ? actuales.filter((v) => v !== valor) : [...actuales, valor];
+    aplicar({ [clave]: siguiente.join(",") || null });
+  };
 
   const resultados = useMemo(() => {
-    let list = search(q, PRODUCTS);
+    let list = search(borrador, PRODUCTS);
 
     if (cats.length) list = list.filter((p) => cats.includes(p.category));
 
     if (pres.length) {
       const litros = pres.filter((p) => p !== "pieza").map(Number);
       const pieza = pres.includes("pieza");
-      list = list.filter((p) =>
-        p.variants.some((v) => (v.liters ? litros.includes(v.liters) : pieza)),
-      );
+      list = list.filter((p) => p.variants.some((v) => (v.liters ? litros.includes(v.liters) : pieza)));
     }
 
     if (soloExistencia) list = list.filter((p) => p.variants.some((v) => v.stock > 0));
 
-    const key = (p: (typeof PRODUCTS)[number]) => {
+    const dato = (p: (typeof PRODUCTS)[number]) => {
       const v = bestVariant(p);
-      return { ppl: pricePerLiter(v) ?? Number.POSITIVE_INFINITY, price: v.price };
+      return { ppl: pricePerLiter(v) ?? Number.POSITIVE_INFINITY, precio: v.price };
     };
 
     return [...list].sort((a, b) => {
       switch (orden) {
         case "litro": {
-          const ka = key(a).ppl;
-          const kb = key(b).ppl;
-          if (ka === kb) return a.name.localeCompare(b.name, "es");
-          return ka - kb;
+          const ka = dato(a).ppl;
+          const kb = dato(b).ppl;
+          return ka === kb ? a.name.localeCompare(b.name, "es") : ka - kb;
         }
         case "precio-asc":
-          return key(a).price - key(b).price;
+          return dato(a).precio - dato(b).precio;
         case "precio-desc":
-          return key(b).price - key(a).price;
+          return dato(b).precio - dato(a).precio;
         default:
           return a.name.localeCompare(b.name, "es");
       }
     });
-  }, [q, cats, pres, soloExistencia, orden]);
+  }, [borrador, cats, pres, soloExistencia, orden]);
 
   const chips = [
-    ...cats.map((c) => ({ k: `cat-${c}`, label: CATEGORIES.find((x) => x.id === c)!.name, off: () => setCats((v) => v.filter((x) => x !== c)) })),
-    ...pres.map((p) => ({ k: `pres-${p}`, label: PRESENTACIONES.find((x) => x.id === p)!.label, off: () => setPres((v) => v.filter((x) => x !== p)) })),
-    ...(soloExistencia ? [{ k: "stock", label: "Con existencia", off: () => setSoloExistencia(false) }] : []),
-    ...(q ? [{ k: "q", label: `“${q}”`, off: () => setQ("") }] : []),
+    ...cats.map((c) => ({
+      k: `cat-${c}`,
+      label: CATEGORIES.find((x) => x.id === c)!.name,
+      off: () => alternar("cat", c, cats),
+    })),
+    ...pres.map((p) => ({
+      k: `pres-${p}`,
+      label: PRESENTACIONES.find((x) => x.id === p)!.label,
+      off: () => alternar("pres", p, pres),
+    })),
+    ...(soloExistencia ? [{ k: "stock", label: "Con existencia", off: () => aplicar({ stock: null }) }] : []),
+    ...(borrador ? [{ k: "q", label: `“${borrador}”`, off: () => escribir("") }] : []),
   ];
+
+  const titulo = cats.length === 1 ? CATEGORIES.find((c) => c.id === cats[0])!.name : "Catálogo completo";
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6">
       <header className="mb-7">
         <h1 className="font-display text-[28px] font-extrabold tracking-[-0.03em] sm:text-[34px] lg:text-[40px]">
-          {cats.length === 1 ? CATEGORIES.find((c) => c.id === cats[0])!.name : "Catálogo completo"}
+          {titulo}
         </h1>
         <p className="mt-2 text-[15.5px] text-tinta-2">
           <strong className="font-semibold text-tinta">{resultados.length}</strong>{" "}
@@ -88,17 +149,15 @@ function CatalogoInner() {
       </header>
 
       <div className="grid gap-7 lg:grid-cols-[264px_minmax(0,1fr)] lg:items-start">
-        {/* Filtros */}
         <aside className="overflow-hidden rounded-xl border border-linea bg-white lg:sticky lg:top-[168px]">
           <div className="flex items-center justify-between border-b border-linea px-5 py-4">
             <span className="font-display text-[17px] font-bold">Filtros</span>
             {chips.length > 0 && (
               <button
                 onClick={() => {
-                  setCats([]);
-                  setPres([]);
-                  setQ("");
-                  setSoloExistencia(false);
+                  cancelarRetardo();
+                  setBorrador("");
+                  setParams({ cat: null, pres: null, q: null, stock: null, orden: null });
                 }}
                 className="text-[13.5px] font-semibold text-rojo"
               >
@@ -111,22 +170,22 @@ function CatalogoInner() {
             <div className="flex h-11 items-center gap-2.5 rounded-md border border-linea px-3">
               <IconSearch className="size-4 text-tinta-3" />
               <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
+                value={borrador}
+                onChange={(e) => escribir(e.target.value)}
                 placeholder="Buscar en el catálogo"
                 className="h-full flex-1 text-[14px] outline-none"
               />
             </div>
           </div>
 
-          <FilterBlock titulo="PRESENTACIÓN">
+          <Bloque titulo="PRESENTACIÓN">
             <div className="flex flex-wrap gap-2">
               {PRESENTACIONES.map((p) => {
                 const on = pres.includes(p.id);
                 return (
                   <button
                     key={p.id}
-                    onClick={() => setPres((v) => (on ? v.filter((x) => x !== p.id) : [...v, p.id]))}
+                    onClick={() => alternar("pres", p.id, pres)}
                     className={`h-9 rounded-md border px-3 text-[13px] font-medium transition ${
                       on ? "border-2 border-tinta bg-tinta font-semibold text-white" : "border-linea hover:border-tinta-3"
                     }`}
@@ -136,9 +195,9 @@ function CatalogoInner() {
                 );
               })}
             </div>
-          </FilterBlock>
+          </Bloque>
 
-          <FilterBlock titulo="CATEGORÍA">
+          <Bloque titulo="CATEGORÍA">
             <div className="flex flex-col gap-3">
               {CATEGORIES.map((c) => {
                 const on = cats.includes(c.id);
@@ -146,10 +205,14 @@ function CatalogoInner() {
                 return (
                   <button
                     key={c.id}
-                    onClick={() => setCats((v) => (on ? v.filter((x) => x !== c.id) : [...v, c.id]))}
+                    onClick={() => alternar("cat", c.id, cats)}
                     className="flex items-center gap-3 text-left text-[14px]"
                   >
-                    <span className={`grid size-[19px] shrink-0 place-items-center rounded border transition ${on ? "border-tinta bg-tinta text-white" : "border-linea"}`}>
+                    <span
+                      className={`grid size-[19px] shrink-0 place-items-center rounded border transition ${
+                        on ? "border-tinta bg-tinta text-white" : "border-linea"
+                      }`}
+                    >
                       {on && <IconCheck className="size-3" strokeWidth={3.4} />}
                     </span>
                     <span className="flex-1">{c.name}</span>
@@ -158,19 +221,25 @@ function CatalogoInner() {
                 );
               })}
             </div>
-          </FilterBlock>
+          </Bloque>
 
-          <FilterBlock titulo="DISPONIBILIDAD" last>
-            <button onClick={() => setSoloExistencia((v) => !v)} className="flex items-center gap-3 text-left text-[14px]">
-              <span className={`grid size-[19px] shrink-0 place-items-center rounded border transition ${soloExistencia ? "border-tinta bg-tinta text-white" : "border-linea"}`}>
+          <Bloque titulo="DISPONIBILIDAD" last>
+            <button
+              onClick={() => aplicar({ stock: soloExistencia ? null : "1" })}
+              className="flex items-center gap-3 text-left text-[14px]"
+            >
+              <span
+                className={`grid size-[19px] shrink-0 place-items-center rounded border transition ${
+                  soloExistencia ? "border-tinta bg-tinta text-white" : "border-linea"
+                }`}
+              >
                 {soloExistencia && <IconCheck className="size-3" strokeWidth={3.4} />}
               </span>
               Sólo con existencia
             </button>
-          </FilterBlock>
+          </Bloque>
         </aside>
 
-        {/* Resultados */}
         <div>
           <div className="mb-5 flex flex-wrap items-center gap-2.5">
             {chips.map((c) => (
@@ -185,7 +254,11 @@ function CatalogoInner() {
             ))}
             <label className="ml-auto flex h-10 items-center gap-2 rounded-md border border-linea bg-white px-3 text-[14px]">
               <span className="text-tinta-2">Ordenar:</span>
-              <select value={orden} onChange={(e) => setOrden(e.target.value as Orden)} className="bg-transparent font-semibold outline-none">
+              <select
+                value={orden}
+                onChange={(e) => aplicar({ orden: e.target.value === "litro" ? null : e.target.value })}
+                className="bg-transparent font-semibold outline-none"
+              >
                 <option value="litro">Menor precio por litro</option>
                 <option value="precio-asc">Menor precio</option>
                 <option value="precio-desc">Mayor precio</option>
@@ -215,7 +288,7 @@ function CatalogoInner() {
   );
 }
 
-function FilterBlock({ titulo, children, last }: { titulo: string; children: React.ReactNode; last?: boolean }) {
+function Bloque({ titulo, children, last }: { titulo: string; children: React.ReactNode; last?: boolean }) {
   return (
     <div className={`p-5 ${last ? "" : "border-b border-linea"}`}>
       <p className="mb-3.5 text-[12px] font-bold tracking-[0.06em] text-tinta-3">{titulo}</p>

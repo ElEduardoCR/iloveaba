@@ -2,10 +2,6 @@ import type { Metadata } from "next";
 import { Archivo, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 import { StoreProvider } from "@/lib/store";
-import Header from "@/components/Header";
-import CartDrawer from "@/components/CartDrawer";
-import Footer from "@/components/Footer";
-import DemoBanner from "@/components/DemoBanner";
 
 const archivo = Archivo({
   variable: "--font-archivo",
@@ -35,13 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es-MX">
       <body className={`${archivo.variable} ${plex.variable} ${plexMono.variable} antialiased`}>
-        <StoreProvider>
-          <DemoBanner />
-          <Header />
-          <main className="min-h-[60vh]">{children}</main>
-          <Footer />
-          <CartDrawer />
-        </StoreProvider>
+        <StoreProvider>{children}</StoreProvider>
       </body>
     </html>
   );

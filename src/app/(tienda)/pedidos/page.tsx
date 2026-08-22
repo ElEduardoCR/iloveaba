@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useStore } from "@/lib/store";
-import { money } from "@/lib/format";
+import { fechaHora, money } from "@/lib/format";
 import { IconArrowRight, IconCheck, IconReceipt, IconTruck } from "@/components/Icons";
 
 const PAGO = { tarjeta: "Tarjeta", spei: "Transferencia SPEI", efectivo: "Efectivo al recibir" } as const;
 
 export default function PedidosPage() {
-  const { orders, user } = useStore();
+  const { misPedidos: orders, user } = useStore();
 
   return (
     <div className="mx-auto max-w-[900px] px-4 py-10 sm:px-6">
@@ -43,7 +43,7 @@ export default function PedidosPage() {
                   <div>
                     <p className="font-mono text-[15px] font-medium">#{o.id}</p>
                     <p className="text-[12.5px] text-tinta-3">
-                      {o.createdAt.toLocaleString("es-MX", { dateStyle: "long", timeStyle: "short" })}
+                      {fechaHora(o.createdAt)}
                     </p>
                   </div>
                 </div>

@@ -10,7 +10,7 @@ import ProductArt from "./ProductArt";
 import { IconCheck, IconPlus } from "./Icons";
 
 export default function ProductCard({ product }: { product: Product }) {
-  const { add, justAdded } = useStore();
+  const { add, justAdded, stockOf } = useStore();
   const initial = bestVariant(product);
   const [sku, setSku] = useState(initial.sku);
   const btn = useRef<HTMLButtonElement>(null);
@@ -18,7 +18,8 @@ export default function ProductCard({ product }: { product: Product }) {
   const variant = product.variants.find((v) => v.sku === sku) ?? product.variants[0];
   const ppl = pricePerLiter(variant);
   const savings = savingsVsSmallest(product, variant);
-  const agotado = variant.stock === 0;
+  const existencia = stockOf(variant.sku);
+  const agotado = existencia === 0;
   const added = justAdded === variant.sku;
 
   return (
@@ -79,8 +80,8 @@ export default function ProductCard({ product }: { product: Product }) {
           ) : (
             <p className="mt-0.5 text-[13px] text-tinta-2">{variant.label}</p>
           )}
-          {!agotado && variant.stock <= 10 && (
-            <p className="mt-1.5 text-[12px] font-semibold text-ambar">Sólo quedan {variant.stock}</p>
+          {!agotado && existencia <= 10 && (
+            <p className="mt-1.5 text-[12px] font-semibold text-ambar">Sólo quedan {existencia}</p>
           )}
         </div>
 

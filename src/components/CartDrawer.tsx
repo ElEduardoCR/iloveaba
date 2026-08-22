@@ -12,7 +12,7 @@ import CheckoutSheet from "./CheckoutSheet";
 import { IconArrowRight, IconCart, IconClose, IconMinus, IconPlus } from "./Icons";
 
 export default function CartDrawer() {
-  const { lines, subtotal, count, setQty, remove, cartOpen, setCartOpen, user } = useStore();
+  const { lines, subtotal, count, setQty, remove, cartOpen, setCartOpen, user, stockOf } = useStore();
   const [authOpen, setAuthOpen] = useState(false);
   const [checkout, setCheckout] = useState(false);
 
@@ -104,8 +104,8 @@ export default function CartDrawer() {
                               </button>
                               <span className="w-7 text-center text-[14px] font-semibold">{l.qty}</span>
                               <button
-                                onClick={() => setQty(l.sku, Math.min(l.qty + 1, l.variant.stock))}
-                                disabled={l.qty >= l.variant.stock}
+                                onClick={() => setQty(l.sku, Math.min(l.qty + 1, stockOf(l.sku)))}
+                                disabled={l.qty >= stockOf(l.sku)}
                                 className="grid h-full w-9 place-items-center text-tinta-2 transition hover:text-tinta disabled:opacity-30"
                                 aria-label="Agregar uno"
                               >

@@ -40,6 +40,9 @@ export default function Footer() {
             <Link href="/pedidos" className="transition hover:text-white">
               Mis pedidos
             </Link>
+            <Link href="/admin" className="transition hover:text-white">
+              Back office (interno)
+            </Link>
             <span>Entrar con mi teléfono</span>
             <span>Datos de facturación</span>
             <span>Precios de mayoreo</span>

@@ -32,7 +32,27 @@ Abre http://localhost:3000
 5. **Checkout** — entrega a domicilio o recoger, horario, forma de pago y factura.
 6. **Confirmación estilo Mercado Libre** — al confirmar, un círculo verde nace en
    el punto exacto del clic e inunda la pantalla, con palomita, folio y total.
-7. **Mis pedidos** — historial de la sesión (se pierde al recargar).
+7. **Mis pedidos** — historial del teléfono con el que entraste (se pierde al recargar).
+
+## Back office — `/admin`
+
+Panel interno de la empresa. Abierto sin contraseña a propósito, para que
+cualquiera pueda probarlo; **en producción va detrás de login**.
+
+- **Resumen** — pedidos y venta del día, ticket promedio, pendientes por surtir,
+  cobros sin confirmar, alertas de inventario y los productos que más dejan.
+- **Pedidos** — tabla filtrable por estado, pago y texto. Al abrir uno se ve el
+  detalle completo y se mueve de estado: nuevo → surtiendo → en ruta → entregado,
+  además de confirmar el pago o cancelar.
+- **Clientes** — cuentas con giro, zona, crédito, cuánto han comprado, ticket
+  promedio, qué producto repiten y su historial de pedidos.
+- **Inventario** — las 109 presentaciones con existencia, precio sin y con IVA y
+  precio por litro. Ordena primero lo agotado y lo que está bajo el mínimo. La
+  existencia se edita ahí mismo (clic en el número, o los botones + y −) y **la
+  tienda lo respeta al instante**: si dejas algo en cero, deja de poder venderse.
+
+Los pedidos que hagas en la tienda entran al back office como pedidos nuevos y
+descuentan existencia, igual que en la operación real.
 
 ## Datos
 
@@ -45,6 +65,9 @@ Lo que **no** viene del catálogo y está simulado o pendiente:
 - **Existencias**: el catálogo no trae inventario. Los números son de demo, con
   algunos SKUs a propósito en bajo stock y uno agotado para ver esos estados.
 - **Envío**: $120 y gratis desde $2,500 — reglas de ejemplo, hay que confirmarlas.
+- **Clientes y pedidos del back office**: los 8 clientes y los 12 pedidos de
+  arranque son inventados. Los SKUs, presentaciones y precios que llevan sí son
+  del catálogo real.
 - **Horarios de entrega**, dirección de sucursal y datos fiscales aparecen entre
   corchetes (`[HORA]`, `[DIRECCIÓN DE SUCURSAL]`, `[RFC]`…).
 - Las **ilustraciones** de producto son vectores propios que hacen de foto;
@@ -58,9 +81,11 @@ src/
     page.tsx                     inicio
     catalogo/page.tsx            catálogo con filtros
     producto/[slug]/             ficha de producto
-    pedidos/page.tsx             historial de la sesión
+    pedidos/page.tsx             historial del cliente
+    admin/                       back office: resumen, pedidos, clientes, inventario
   components/                    header, carrito, checkout, animación de éxito…
   lib/
     catalog.ts                   catálogo real (fuente: PDF del cliente)
-    store.tsx                    estado en memoria (carrito, sesión, pedidos)
+    admin-data.ts                clientes y pedidos de ejemplo del back office
+    store.tsx                    estado en memoria (carrito, sesión, pedidos, existencias)
 ```

@@ -12,7 +12,7 @@ import { IconCheck, IconMinus, IconPlus, IconReceipt, IconStore, IconTruck } fro
 import { HeartMark } from "@/components/Logo";
 
 export default function ProductoView({ product, relacionados }: { product: Product; relacionados: Product[] }) {
-  const { add, setCartOpen } = useStore();
+  const { add, setCartOpen, stockOf } = useStore();
   const [sku, setSku] = useState(bestVariant(product).sku);
   const [qty, setQty] = useState(1);
   const [ok, setOk] = useState(false);
@@ -20,7 +20,8 @@ export default function ProductoView({ product, relacionados }: { product: Produ
 
   const variant = product.variants.find((v) => v.sku === sku)!;
   const ppl = pricePerLiter(variant);
-  const agotado = variant.stock === 0;
+  const existencia = stockOf(variant.sku);
+  const agotado = existencia === 0;
   const cat = categoryOf(product.category);
   const totalLinea = variant.price * qty;
 
@@ -119,7 +120,10 @@ export default function ProductoView({ product, relacionados }: { product: Produ
                       <span className="min-w-0 flex-1">
                         <span className="block text-[15.5px] font-semibold">{v.label}</span>
                         <span className="mt-0.5 block text-[13px] text-tinta-3">
-                          {v.stock === 0 ? "Sin existencia" : v.stock <= 10 ? `Sólo quedan ${v.stock}` : `${v.stock} disponibles`}
+                          {(() => {
+                            const e = stockOf(v.sku);
+                            return e === 0 ? "Sin existencia" : e <= 10 ? `Sólo quedan ${e}` : `${e} disponibles`;
+                          })()}
                         </span>
                       </span>
                       <span className="shrink-0 text-right">
@@ -157,8 +161,8 @@ export default function ProductoView({ product, relacionados }: { product: Produ
                 </button>
                 <span className="w-10 text-center font-display text-[18px] font-bold">{qty}</span>
                 <button
-                  onClick={() => setQty((n) => Math.min(variant.stock, n + 1))}
-                  disabled={qty >= variant.stock}
+                  onClick={() => setQty((n) => Math.min(existencia, n + 1))}
+                  disabled={qty >= existencia}
                   className="grid h-full w-11 place-items-center text-tinta-2 transition hover:text-tinta disabled:opacity-30"
                   aria-label="Más"
                 >
